@@ -82,6 +82,22 @@ You can also point the index somewhere else, or at a temporary location, with th
 
 ## Is the index isolated from other applications?
 
+Installed from the Store, partly: Windows runs CeeFind with its own package
+identity, which redirects the folder above to a package-specific location
+(`%LOCALAPPDATA%\Packages\<package id>\LocalCache\Local\CeeFind\index.db`)
+rather than the plain shared one, and removes it entirely when the package is
+uninstalled. Built from source and run unpackaged, it is the plain shared
+folder above, the same as any other application's.
+
+Either way, this is not the same guarantee as encryption. CeeFind runs with
+your ordinary Windows account rather than inside a sandbox, so another program
+you run under that same account could still open the file if it went looking
+for it - the same as it could read any other file of yours. What packaging
+buys is a location nothing else collides with or stumbles into, and a clean
+uninstall. It does not buy a lock that only CeeFind holds the key to.
+
+## Why CeeFind asks for broad file system access
+
 Installed from the Store, the index sits in CeeFind's own app data folder rather
 than a shared one, so nothing else collides with it and uninstalling removes it.
 That is not the same guarantee as encryption. CeeFind runs with
