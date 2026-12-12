@@ -52,13 +52,27 @@ run `ceefind init powershell | Out-String | Invoke-Expression` (or the
 `cmd`/`bash` equivalent) in that new terminal, then confirm `c *.csproj` moves
 you there.
 
-## Where review is likely to push back
+Installing for a test does not need a certificate. With Developer Mode on
+(Settings → System → For developers), register the unpacked staging folder:
 
-**`broadFileSystemAccess` needs justifying.** It is a restricted capability and
-submissions using it are reviewed by hand. The justification is straightforward:
-CeeFind is a file search tool, the folders it searches belong to the user rather
-than to the package, and a packaged application cannot otherwise read them. Say
-so plainly in the submission notes and link to `PRIVACY.md`.
+```powershell
+Add-AppxPackage -Register <staging folder>\AppxManifest.xml
+# ... test ...
+Get-AppxPackage *Ceefind* | Remove-AppxPackage
+```
+
+That runs with full package identity: the aliases work, and AppData redirection
+applies, which a plain run of `ceefind.exe` would not show.
+
+## Where review pushed back
+
+**`broadFileSystemAccess` was denied, and is not needed.** The first submission
+declared it, assuming a packaged app could not otherwise read the folders it
+searches. Certification denied it under policy 10.6.3 and suggested removing it.
+A build registered as above with only `runFullTrust` then searched
+`C:\repos\ceefind`, `C:\Windows\System32\drivers\etc` and OneDrive Documents and
+Desktop without error: a full-trust process reads whatever the user's account
+can. `broadFileSystemAccess` is for sandboxed apps. Do not add it back.
 
 **No visible window.** The first submission hid CeeFind from the Start menu with
 `AppListEntry="none"`, and validation rejected both packages outright: a
@@ -72,13 +86,14 @@ submission's package page, leave only Windows 10/11 desktop ticked: a ticked
 family with no package for it ("Xbox requires a neutral or x64 package") blocks
 the submission.
 
-**Restricted capabilities.** `runFullTrust` and `broadFileSystemAccess` are
-flagged on upload as needing approval; that is the justification box on the
-same page, not an error. `runFullTrust` is routine for a packaged Win32
-executable; for `broadFileSystemAccess` use the paragraph above.
+**Restricted capabilities.** `runFullTrust` is flagged on upload as needing
+approval; that is the justification box on Submission Options, not an error. It
+is routine for a packaged Win32 executable. If a justification for
+`broadFileSystemAccess` is still saved there from the first submission, clear it.
 
-**Privacy policy URL is required** because of the capability above. `PRIVACY.md`
-is written; it needs a public URL, which the GitHub copy provides.
+**Privacy policy URL.** The listing answers yes to "uses personal information"
+because the index stores search terms, so a privacy policy URL is required.
+`PRIVACY.md` on `main` is that policy; merge changes to it before resubmitting.
 
 ## Listing
 
@@ -88,7 +103,7 @@ is written; it needs a public URL, which the GitHub copy provides.
   with results, and `-v` output showing directories scanned, demonstrates the
   point of the tool better than a description does.
 
-## Still open
+## History
 
-- Screenshots have not been taken.
-- The submission has not been tested end to end.
+- **1.0.0.0** failed certification (12/03/2026): `broadFileSystemAccess` denied.
+- **1.0.1.0** drops that capability; otherwise the same as 1.0.0.0.

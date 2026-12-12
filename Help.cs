@@ -71,7 +71,8 @@ SHELL INTEGRATION
   the path when run as a bare command, the same as --cd above.
 
 CeeFind remembers where it found things and looks there first next time. The index
-lives in %LOCALAPPDATA%\CeeFind and can be deleted at any time.");
+lives in %LOCALAPPDATA%\CeeFind (inside CeeFind's own app data folder when
+installed from the Store) and can be deleted at any time.");
         }
     }
 }
