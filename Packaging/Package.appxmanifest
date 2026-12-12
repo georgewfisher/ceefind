@@ -13,10 +13,10 @@
   CeeFind reads the name it was invoked under and behaves accordingly.
 
   c is deliberately not registered here. A child process can't change its
-  caller's directory, so run as a bare alias it could only print the path -
-  the same as --cd - which looks like it did nothing. c only works as the
-  shell function ceefind init emits, which calls `ceefind --cd` by name and
-  never needs this alias.
+  caller's directory, so run as a bare alias it could only print the path,
+  which looks like it did nothing. c only works as the shell function that
+  "ceefind init" emits, which calls ceefind by name and never needs this alias.
+  (XML comments cannot contain a double hyphen, so the cd option is not named.)
 -->
 
 <Package
@@ -30,7 +30,7 @@
   <Identity
     Name="36541BlackWhiteL1.Ceefind"
     Publisher="CN=88B73C94-12D4-4F05-BEDE-2F7F384506F4"
-    Version="1.0.0.0" />
+    Version="1.0.1.0" />
 
   <Properties>
     <DisplayName>CeeFind</DisplayName>
@@ -81,16 +81,15 @@
   </Applications>
 
   <Capabilities>
-    <!-- Required by EntryPoint="Windows.FullTrustApplication" - a classic Win32
-         executable rather than a sandboxed UWP app. -->
-    <rescap:Capability Name="runFullTrust" />
-
     <!--
-      CeeFind searches wherever it is pointed, which is the whole of its purpose,
-      so it needs access beyond its own package. This capability requires
-      justification during Store review; see Packaging/STORE.md.
+      Required by EntryPoint="Windows.FullTrustApplication" - a classic Win32
+      executable rather than a sandboxed UWP app. It is also all the file access
+      CeeFind needs: a full-trust process reads whatever the user's account can.
+      broadFileSystemAccess is for sandboxed apps; the Store denied it here, and a
+      sideloaded build without it searched the repo, System32 and OneDrive folders
+      fine. See Packaging/STORE.md.
     -->
-    <rescap:Capability Name="broadFileSystemAccess" />
+    <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 
 </Package>

@@ -89,6 +89,11 @@ function above, from `ceefind init` or added by hand.
 CeeFind keeps its index and search history in a SQLite database in a per-user directory:
 
 * Windows: `%LOCALAPPDATA%\CeeFind\index.db`
+* Windows, installed from the Store: the same path as the app sees it, but Windows
+  creates it inside CeeFind's own app data folder,
+  `%LOCALAPPDATA%\Packages\36541BlackWhiteL1.Ceefind_emq23rh744kx2\LocalCache\Local\CeeFind`,
+  and removes it on uninstall. If `%LOCALAPPDATA%\CeeFind` already exists from an
+  unpackaged install, the Store version uses that instead.
 * Other platforms: `$XDG_DATA_HOME`/`~/.local/share` equivalent resolved by .NET
 
 Nothing is written next to the executable, so CeeFind works when installed to a
