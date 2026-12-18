@@ -78,8 +78,9 @@ can. `broadFileSystemAccess` is for sandboxed apps. Do not add it back.
 `AppListEntry="none"`, and validation rejected both packages outright: a
 "headless app" needs the `HeadlessAppBypass` waiver, which has to be granted by
 Microsoft and this account does not have. The entry is now listed. Launched from
-Start it opens a console showing usage, which is how other command-line tools in
-the Store behave; it is still reached by typing its name.
+Start it shows a welcome page that waits for a key (before 1.0.2.0 it printed
+usage into a console that closed at once) and offers to set up `c` for
+PowerShell; day to day it is still reached by typing its name.
 
 **Device families.** The package targets `Windows.Desktop` only. In the
 submission's package page, leave only Windows 10/11 desktop ticked: a ticked
@@ -107,3 +108,4 @@ because the index stores search terms, so a privacy policy URL is required.
 
 - **1.0.0.0** failed certification (12/03/2026): `broadFileSystemAccess` denied.
 - **1.0.1.0** drops that capability; otherwise the same as 1.0.0.0.
+- **1.0.2.0** adds the Start menu welcome page and `ceefind init powershell --install`.
