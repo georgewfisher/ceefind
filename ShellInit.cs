@@ -215,6 +215,10 @@ namespace CeeFind
         /// <summary>
         /// The effective policy, as Windows PowerShell itself reports it, or null if it
         /// could not be asked. Reading the registry instead would miss Group Policy.
+        ///
+        /// PSModulePath is cleared for the child: run from PowerShell 7, ceefind inherits
+        /// its module path, and Windows PowerShell then fails to load Get-ExecutionPolicy.
+        /// Its error output is captured either way, so a failure here stays silent.
         /// </summary>
         private static string WindowsPowerShellExecutionPolicy()
         {
@@ -223,13 +227,17 @@ namespace CeeFind
                 ProcessStartInfo start = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command Get-ExecutionPolicy")
                 {
                     RedirectStandardOutput = true,
+                    RedirectStandardError = true,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 };
+                start.Environment.Remove("PSModulePath");
 
                 using Process process = Process.Start(start);
+                process.ErrorDataReceived += (_, _) => { };
+                process.BeginErrorReadLine();
                 string output = process.StandardOutput.ReadToEnd().Trim();
-                return process.WaitForExit(10000) ? output : null;
+                return process.WaitForExit(10000) && process.ExitCode == 0 ? output : null;
             }
             catch (Exception)
             {
