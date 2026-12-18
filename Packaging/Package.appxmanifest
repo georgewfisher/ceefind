@@ -30,7 +30,7 @@
   <Identity
     Name="36541BlackWhiteL1.Ceefind"
     Publisher="CN=88B73C94-12D4-4F05-BEDE-2F7F384506F4"
-    Version="1.0.1.0" />
+    Version="1.0.2.0" />
 
   <Properties>
     <DisplayName>CeeFind</DisplayName>
@@ -55,8 +55,8 @@
         A console tool has no window to show, and the first submission hid it from
         the Start menu with AppListEntry="none". The Store rejected that outright:
         a "headless app" needs the HeadlessAppBypass waiver, which this account does
-        not have. So it is listed; launched from Start it opens a console showing
-        usage, which is what every other command-line tool in the Store does.
+        not have. So it is listed; launched from Start it shows a welcome page
+        (Welcome.cs) and waits for a key, rather than a console that closes at once.
       -->
       <uap:VisualElements
         DisplayName="CeeFind"
