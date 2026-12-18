@@ -49,7 +49,19 @@ namespace CeeFind
             }
         }
 
-        private const string PowerShellProfileLine = "ceefind init powershell | Out-String | Invoke-Expression";
+        /// <summary>
+        /// What --install adds to the profile. A bare "ceefind init powershell | iex"
+        /// turned any failure into an error block at every shell start - an old build
+        /// earlier on PATH did exactly that. This warns once per shell instead, and does
+        /// nothing at all if CeeFind is no longer installed.
+        /// </summary>
+        private static readonly string[] PowerShellProfileBlock =
+        {
+            "if (Get-Command ceefind -CommandType Application -ErrorAction SilentlyContinue) {",
+            "    if ($ceefindInit = (ceefind init powershell 2>$null) -join \"`n\") { Invoke-Expression $ceefindInit }",
+            "    else { Write-Warning \"CeeFind: 'ceefind init powershell' failed, so f, c and cx are not set up. Run it to see why.\" }",
+            "}",
+        };
 
         /// <summary>
         /// Adds the PowerShell integration to the user's profile, for the welcome page and
@@ -181,7 +193,10 @@ namespace CeeFind
             }
 
             writer.WriteLine("# Added by CeeFind: defines f, c and cx. See \"ceefind init\".");
-            writer.WriteLine(PowerShellProfileLine);
+            foreach (string line in PowerShellProfileBlock)
+            {
+                writer.WriteLine(line);
+            }
         }
 
         private static bool IsOnPath(string executable)
@@ -236,7 +251,8 @@ POWERSHELL
 
       ceefind init powershell --install
 
-  That adds this line to your profile, creating the profile if needed:
+  That adds a few lines to profile.ps1, creating it if needed, which run
+  'ceefind init powershell' each time PowerShell starts. To do it by hand:
 
       ceefind init powershell | Out-String | Invoke-Expression
 

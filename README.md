@@ -64,10 +64,18 @@ Run `ceefind init` for the full setup, or set up your shell directly:
 ceefind init powershell --install
 ```
 
-That adds `ceefind init powershell | Out-String | Invoke-Expression` to your
-profile (`profile.ps1`, for Windows PowerShell and, if installed, PowerShell 7),
-creating it if needed. Windows PowerShell's default execution policy blocks
-profiles; if yours does, the command says so and how to allow them.
+That adds a short block to your profile (`profile.ps1`, for Windows PowerShell
+and, if installed, PowerShell 7), creating it if needed, which runs
+`ceefind init powershell` each time PowerShell starts. If `ceefind` fails it shows
+a one-line warning rather than an error, and if CeeFind is uninstalled it does
+nothing. Windows PowerShell's default execution policy blocks profiles; if yours
+does, the command says so and how to allow them.
+
+To set it up by hand instead, add this to your profile:
+
+```powershell
+ceefind init powershell | Out-String | Invoke-Expression
+```
 
 **Bash or Zsh** — add to `~/.bashrc` or `~/.zshrc`:
 
