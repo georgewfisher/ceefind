@@ -153,7 +153,7 @@ invalid, noticed for free during a search that was already resolving them.
 `f *.java override sql color`
 
 Find filenames with crlf line endings:
-`f * \r\n -ignorenewlines -files`
+`f * \r\n -ml`
 
 Find in file filter is always a regular expression.
 
@@ -194,21 +194,22 @@ This includes:
 |-|-|
 |`-b`, `--binary`|Include binary files, and files over 1MB|
 |`-v`, `--verbose`|Show progress and other diagnostic information|
-|`-h`, `--history`|Show previous searches executed from the current directory|
-|`-d`, `--dirs`|Show only directories containing results|
+|`-p`, `--history`|Show previous searches executed from the current directory|
+|`-d`, `--dirs`|Show only the directories containing results, once each|
 |`-f`, `--first`|Output only the first result|
 |`-t`, `--newest`|Go through each folder's files most recently modified first. Folders keep their usual order, so `cx -t *.log` opens the newest log in the first folder that has one|
 |`-l`, `--files`|Show only filenames, not directories or file lines|
 |`-s`, `--sensitive`|Case sensitive|
 |`-r`, `--regex`|Use pure regular expressions, no conversion|
-|`-n`, `--newlines`|Read entire files, including newlines|
+|`-m`, `--multiline`|Match across line endings, by reading each file whole|
 |`-u`, `--up`|Search parent directories if nothing is found|
-|`-q`, `--silent`|Say nothing when nothing is found; check the exit code instead|
-|`-j`, `--json`|Dump the current index out as `state.json`|
-|`--help`|Show usage|
+|`-q`, `--quiet`|Print nothing and stop at the first match, leaving the exit code to say whether anything was found|
+|`--export-index`|Write a copy of the index to `state.json`|
+|`-h`, `--help`|Show usage|
 
 Single letters take one dash, names take two. A name after one dash — `-verbose` —
-is also accepted, since earlier versions only supported that form.
+is also accepted, since earlier versions only supported that form. Letters can be
+combined, so `-tl` is `-t -l`.
 
 ### Acting on a result
 
@@ -230,7 +231,7 @@ These follow the convention used by `grep` and `find`, so CeeFind can be used in
 script:
 
 ```
-f *.config connectionString && echo "found one"
+f *.config connectionString -q && echo "found one"
 ```
 
 ## Privacy

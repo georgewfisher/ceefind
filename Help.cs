@@ -29,7 +29,7 @@ FINDING FILES
 FINDING TEXT INSIDE FILES
   f *.java override        .java files containing 'override'
   f *.java override sql    containing both
-  f * \r\n -n -files       files with CRLF line endings
+  f * \r\n -ml             files with CRLF line endings
 
   File filters are regular expressions, except that a bare '*' is read as '.*' so
   that '*.cpp' works as expected. Use -r to disable that assistance. Text filters
@@ -37,19 +37,21 @@ FINDING TEXT INSIDE FILES
 
 FLAGS
   -v, --verbose            what is being searched, progress and a summary
-  -h, --history            previous searches from this directory
+  -p, --history            previous searches from this directory
   -f, --first              stop at the first result
   -t, --newest             most recently modified files first, within each folder
-  -d, --dirs               print directories only
+  -d, --dirs               print the directories containing matches, once each
   -l, --files              print file names only
   -b, --binary             include binary and files over 1MB
   -s, --sensitive          case sensitive
   -r, --regex              no regular expression assistance
-  -n, --newlines           match across line endings
+  -m, --multiline          match across line endings
   -u, --up                 search parent directories if nothing is found
-  -q, --silent             say nothing when nothing is found
-  -j, --json               write the index out as state.json
-      --help               show this
+  -q, --quiet              print nothing and stop at the first match; see EXIT CODES
+      --export-index       write a copy of the index to state.json
+  -h, --help               show this
+
+  Letters can be combined: -tl is -t -l.
 
 ACTING ON A RESULT
       --cd                 print the directory of the first match, alone

@@ -38,6 +38,9 @@ namespace CeeFind
                 return Settings.SearchInFiles && (double)FileMatchCount / FileCount > PERCENT_READ_REQUIRED_DEEP_SCAN;
             }
         }
+        /// <summary>Folders whose own name matched, which are results in their own right.</summary>
+        [JsonIgnore]
+        public int FolderMatchCount { get; set; }
         [JsonIgnore]
         public double OverallEfficiency { get; internal set; }
 

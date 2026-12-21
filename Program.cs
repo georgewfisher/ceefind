@@ -109,6 +109,11 @@ namespace CeeFind
             }
 
             SearchSettings settings = command.Settings;
+            if (settings.Quiet)
+            {
+                Console.SetOut(TextWriter.Null);
+            }
+
             List<string> filenameFilterRegex = command.FilenameFilters.Select(f => f.Pattern).ToList();
             List<string> negativeFilenameFilterRegex = command.NegativeFilenameFilters.Select(f => f.Pattern).ToList();
             List<string> inFileSearchStrings = command.InFileFilters.Select(f => f.Pattern).ToList();
@@ -202,7 +207,7 @@ namespace CeeFind
 
                         rootDirectory = rootDirectory.Parent;
 
-                        if (rootDirectory == null || results.Count != 0)
+                        if (rootDirectory == null || results.Count != 0 || metrics.FolderMatchCount > 0)
                         {
                             break;
                         }
@@ -232,6 +237,13 @@ namespace CeeFind
                     string scanned = $"Found {metrics.FileCount:N0} files over {metrics.DirectoryCount:N0} directories";
                     string timing = $"Scan time {FormatDuration(metrics.Duration)}. Efficiency {metrics.OverallEfficiency:N0}%.";
 
+                    string folders = metrics.FolderMatchCount switch
+                    {
+                        0 => string.Empty,
+                        1 => ", plus 1 folder",
+                        _ => $", plus {metrics.FolderMatchCount:N0} folders",
+                    };
+
                     if (settings.SearchInFiles)
                     {
                         TopExtensionsReport(metrics);
@@ -239,7 +251,7 @@ namespace CeeFind
                     }
                     else
                     {
-                        Console.WriteLine($"{scanned}, of which {metrics.FileMatchCount:N0} were matches. {timing}");
+                        Console.WriteLine($"{scanned}, of which {metrics.FileMatchCount:N0} were matches{folders}. {timing}");
                     }
                 }
 
@@ -248,13 +260,13 @@ namespace CeeFind
                 // What the caller actually wants to know: was anything found?
                 bool found = settings.SearchInFiles
                     ? metrics.FileMatchInsideCount > 0
-                    : metrics.FileMatchCount > 0;
+                    : metrics.FileMatchCount > 0 || metrics.FolderMatchCount > 0;
 
                 if (!found)
                 {
                     // Say so, unless asked not to, or the output is being consumed by a
                     // shell wrapper that expects a path and nothing else.
-                    if (settings.Action != ResultAction.ChangeDirectory && !settings.IsSilent)
+                    if (settings.Action != ResultAction.ChangeDirectory && !settings.Quiet)
                     {
                         Console.Error.WriteLine($"ceefind: no match for {string.Join(' ', args)}");
                     }
@@ -656,7 +668,7 @@ namespace CeeFind
                             {
                                 Console.WriteLine(file.FullName);
                             }
-                            else
+                            else if (resultsInDirectory == 1)
                             {
                                 Console.WriteLine(file.Directory.FullName);
                             }
@@ -727,7 +739,17 @@ namespace CeeFind
                 {
                     if (queue.IsFilenameMatch(directory.Directory.Name))
                     {
-                        Console.WriteLine(directory.Directory.FullName);
+                        metrics.FolderMatchCount++;
+
+                        if (metrics.Settings.Action == ResultAction.Open)
+                        {
+                            openTarget = directory.Directory.FullName;
+                        }
+                        else if (!metrics.Settings.OutputDirectoriesOnly || resultsInDirectory == 0)
+                        {
+                            Console.WriteLine(directory.Directory.FullName);
+                        }
+
                         if (metrics.Settings.First)
                         {
                             EndSearchStatistics(metrics, sw, lastItemFound);
@@ -999,7 +1021,7 @@ namespace CeeFind
                                 return false;
                             }
 
-                            if (!metrics.Settings.IgnoreNewLines)
+                            if (!metrics.Settings.Multiline)
                             {
                                 str = sr.ReadLine();
                             }
@@ -1082,7 +1104,12 @@ namespace CeeFind
                 }
                 else if (metrics.Settings.OutputDirectoriesOnly)
                 {
-                    Console.WriteLine(file.Directory.FullName);
+                    if (!showDirName)
+                    {
+                        Console.WriteLine(file.Directory.FullName);
+                        showDirName = true;
+                    }
+
                     if (metrics.Settings.First)
                     {
                         return true;
@@ -1129,7 +1156,7 @@ namespace CeeFind
                                 firstPart = firstPart.TrimStart();
                                 lastPart = lastPart.TrimEnd();
 
-                                string prefix = metrics.Settings.IgnoreNewLines
+                                string prefix = metrics.Settings.Multiline
                                     ? string.Format("{0} ({1}-{2}):", file.Name, result.Index, result.Index + capturedItem.Length)
                                     : string.Format("{0} ({1},{2}):", file.Name, matchInfo.LineNumber, result.Index);
 
