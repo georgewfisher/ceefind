@@ -36,9 +36,10 @@ FINDING TEXT INSIDE FILES
   are always regular expressions.
 
 FLAGS
-  -v, --verbose            progress, estimates and a summary
+  -v, --verbose            what is being searched, progress and a summary
   -h, --history            previous searches from this directory
   -f, --first              stop at the first result
+  -t, --newest             most recently modified files first, within each folder
   -d, --dirs               print directories only
   -l, --files              print file names only
   -b, --binary             include binary and files over 1MB

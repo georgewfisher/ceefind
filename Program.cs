@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Logging;
 using CeeFind.Utils;
 using System.Diagnostics;
 using System.Text;
@@ -21,7 +20,6 @@ namespace CeeFind
         private static char directorySeparator;
         private static CeeFindQueue queue;
         private static HashSet<string> binaryFiles;
-        private static ILogger<Program> log;
         private const long LARGE_FILE_SIZE = 1024 * 1024;
         private const string INDEX_FILE_NAME = "index.db";
 
@@ -100,19 +98,12 @@ namespace CeeFind
             }
 
             SearchSettings settings = command.Settings;
-            List<string> filenameFilterRegex = command.FilenameFilters;
-            List<string> negativeFilenameFilterRegex = command.NegativeFilenameFilters;
-            List<string> inFileSearchStrings = command.InFileFilters;
-            List<string> warnings = command.Warnings;
+            List<string> filenameFilterRegex = command.FilenameFilters.Select(f => f.Pattern).ToList();
+            List<string> negativeFilenameFilterRegex = command.NegativeFilenameFilters.Select(f => f.Pattern).ToList();
+            List<string> inFileSearchStrings = command.InFileFilters.Select(f => f.Pattern).ToList();
 
             string stateFile = Path.Combine(GetStateDirectory(), INDEX_FILE_NAME);
             Stuff stuff = new Stuff(stateFile);
-
-            ILoggerFactory loggerFactory = LoggerFactory.Create(
-                builder => builder
-                            .AddConsole()
-                            .SetMinimumLevel(LogLevel.Information));
-            log = loggerFactory.CreateLogger<Program>();
 
             binaryFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string extension in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "binary_files.txt")))
@@ -121,10 +112,6 @@ namespace CeeFind
             }
 
             string rootDirectoryString = command.RootOverride ?? Directory.GetCurrentDirectory();
-            if (command.RootOverride != null && settings.IsVerbose)
-            {
-                log.LogInformation($"Search path updated to {command.RootOverride}");
-            }
             DirectoryInfo rootDirectory = new DirectoryInfo(rootDirectoryString);
             if (filenameFilterRegex.All(f => f == "^.*$") && !negativeFilenameFilterRegex.Any())
             {
@@ -162,13 +149,7 @@ namespace CeeFind
 
             if (settings.IsVerbose)
             {
-                log.LogInformation($"Searching for {queue}...");
-                log.LogInformation("Settings: " + Environment.NewLine + settings.ToString());
-
-                foreach (string warning in warnings)
-                {
-                    log.LogWarning(warning);
-                }
+                VerboseHeader.Show(rootDirectory, command);
             }
 
             // Indeterminate until something is found, then a bar that fills in with the
@@ -203,7 +184,7 @@ namespace CeeFind
                         }
                         if (metrics.Settings.IsVerbose)
                         {
-                            log.LogInformation($"Moving up to parent folder {rootDirectory}");
+                            Console.WriteLine($"Nothing found; trying the parent folder {rootDirectory.FullName}");
                         }
                         queue = new CeeFindQueue(directorySeparator, stuff, rootDirectory, filenameFilterRegex, negativeFilenameFilterRegex, inFileSearchStrings, settings);
                         queue.Initialize();
@@ -437,13 +418,19 @@ namespace CeeFind
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine(description);
-                List<string> topExtensions = extensions.Select(ext => $"{ext.Key} -> {Math.Round((double)ext.Value / 1024 / 1024, 1)}mb").ToList();
-                foreach (string topExt in topExtensions)
+                foreach (KeyValuePair<string, long> ext in extensions)
                 {
-                    Console.WriteLine("\t" + topExt);
+                    string name = ext.Key.Length == 0 ? "(none)" : ext.Key;
+                    Console.WriteLine($"  {name,-10} {FormatSize(ext.Value),10}");
                 }
                 Console.ResetColor();
             }
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            const double Megabyte = 1024 * 1024;
+            return bytes >= Megabyte ? $"{bytes / Megabyte:N1} MB" : $"{Math.Ceiling(bytes / 1024.0):N0} KB";
         }
 
         private static void Replace(Stuff stuff, DirectoryInfo rootDirectory, List<SearchResult> results, List<string> inFileSearchString, SearchSettings context, Metrics metrics)
@@ -594,6 +581,12 @@ namespace CeeFind
                 }
 
                 FileInfo[] fileInfoArray = files;
+                if (metrics.Settings.NewestFirst)
+                {
+                    // The dates came with the listing, so this reads nothing more.
+                    Array.Sort(fileInfoArray, NewestFirst);
+                }
+
                 int resultsInDirectory = 0;
                 int resultsInFiles = 0;
                 for (int i = 0; i < (int)fileInfoArray.Length; i++)
@@ -715,6 +708,13 @@ namespace CeeFind
             }
             EndSearchStatistics(metrics, sw, lastItemFound);
             return results;
+        }
+
+        /// <summary>Most recently modified first; by name where dates are equal.</summary>
+        private static int NewestFirst(FileInfo a, FileInfo b)
+        {
+            int byDate = b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc);
+            return byDate != 0 ? byDate : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

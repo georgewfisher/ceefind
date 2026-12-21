@@ -69,6 +69,9 @@ namespace CeeFind.Utils
 
         internal static bool IsTerminal => Width.HasValue;
 
+        /// <summary>Width to wrap prose at, whether or not a terminal is attached.</summary>
+        internal static int WrapWidth => Width ?? AssumedWidth;
+
         /// <summary>
         /// Trims the text either side of a match so the whole line fits on one row,
         /// keeping the match itself visible and centred in what is left.

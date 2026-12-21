@@ -180,6 +180,8 @@ Find in file filter is always a regular expression.
 It's highly recommended you use the -verbose or -v flag as it provides detailed output of search progress which is invaluable if you have very large count of files.
 
 This includes:
+* Where it is searching, and the regular expression each filter became
+* Which flags are on, and which others you could use
 * File read count
 * Progress %, ETA (when statistics are available)
 * Summary of requested search
@@ -195,6 +197,7 @@ This includes:
 |`-h`, `--history`|Show previous searches executed from the current directory|
 |`-d`, `--dirs`|Show only directories containing results|
 |`-f`, `--first`|Output only the first result|
+|`-t`, `--newest`|Go through each folder's files most recently modified first. Folders keep their usual order, so `cx -t *.log` opens the newest log in the first folder that has one|
 |`-l`, `--files`|Show only filenames, not directories or file lines|
 |`-s`, `--sensitive`|Case sensitive|
 |`-r`, `--regex`|Use pure regular expressions, no conversion|
