@@ -70,6 +70,10 @@ namespace CeeFind
             // that name without a shell profile; --cd and --open can still override it.
             ApplyAction(settings, ResultActions.FromInvocationName());
 
+            // Read ahead of everything else: filters are converted as they are met, so -r
+            // typed after one was accepted and then ignored.
+            settings.NoRegexAssist = args.Any(a => TryReadOption(a, out string name) && name is "r" or "regex");
+
             List<SearchFilter> filters = new List<SearchFilter>();
             List<SearchFilter> negativeFilters = new List<SearchFilter>();
             List<SearchFilter> inFileFilters = new List<SearchFilter>();
@@ -131,7 +135,7 @@ namespace CeeFind
                     continue;
                 }
 
-                inFileFilters.Add(new SearchFilter(arg, CleanInFileFilter(arg)));
+                inFileFilters.Add(new SearchFilter(arg, CleanInFileFilter(arg, settings)));
             }
 
             settings.SearchInFiles = inFileFilters.Count > 0;
@@ -319,9 +323,9 @@ namespace CeeFind
             return Utils.FilterAnalysis.EscapeLiteralDots(filter);
         }
 
-        private static string CleanInFileFilter(string arg)
+        private static string CleanInFileFilter(string arg, SearchSettings settings)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(arg, "(?<!\\.)\\*\\."))
+            if (settings.NoRegexAssist || !System.Text.RegularExpressions.Regex.IsMatch(arg, "(?<!\\.)\\*\\."))
             {
                 return arg;
             }

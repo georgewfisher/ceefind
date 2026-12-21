@@ -941,7 +941,7 @@ namespace CeeFind
             string line;
             SimpleMatchCollection smc;
             string lastPart;
-            int lineCount = 1;
+            int lineNumber = 0;
             List<SearchResult> matchList = new List<SearchResult>();
             try
             {
@@ -985,6 +985,7 @@ namespace CeeFind
                             {
                                 break;
                             }
+                            lineNumber++;
                             if (search.Count != 0)
                             {
                                 for (int i = 0; i < search.Count; i++)
@@ -996,7 +997,7 @@ namespace CeeFind
                                         smc.Matches.Add(new SimpleMatch(r.Index, r.Length, search[i].ToString()));
                                         allFound[i] = true;
                                     }
-                                    matchList.Add(new SearchResult(smc, line, file));
+                                    matchList.Add(new SearchResult(smc, line, file) { LineNumber = lineNumber });
                                 }
                             }
                             else
@@ -1007,7 +1008,7 @@ namespace CeeFind
                                     smc = new SimpleMatchCollection();
                                     SimpleMatch sm = new SimpleMatch(index, searchStr.Length, searchStr);
                                     smc.Matches.Add(sm);
-                                    matchList.Add(new SearchResult(smc, line, file));
+                                    matchList.Add(new SearchResult(smc, line, file) { LineNumber = lineNumber });
                                     allFound[0] = true;
                                 }
                             }
@@ -1095,7 +1096,7 @@ namespace CeeFind
 
                                 string prefix = metrics.Settings.IgnoreNewLines
                                     ? string.Format("{0} ({1}-{2}):", file.Name, result.Index, result.Index + capturedItem.Length)
-                                    : string.Format("{0} ({1},{2}):", file.Name, lineCount, result.Index);
+                                    : string.Format("{0} ({1},{2}):", file.Name, matchInfo.LineNumber, result.Index);
 
                                 // Pad to a common width so the eye can run down the
                                 // content column. A name that overruns it keeps at least
@@ -1123,7 +1124,6 @@ namespace CeeFind
                                 capturedItems,
                                 currentPath.Vertex);
                         }
-                        lineCount++;
                     }
 
                 }
