@@ -33,8 +33,6 @@ namespace CeeFind
         public bool NoRegexAssist { get; set; }
         public bool CaseSensitive { get; set; }
         [JsonIgnore]
-        public bool ShowPreviousResults { get; set; }
-        [JsonIgnore]
         public bool IgnoreNewLines { get; set; }
 
         /// <summary>Go through each folder's files most recently modified first.</summary>

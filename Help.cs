@@ -47,7 +47,7 @@ FLAGS
   -r, --regex              no regular expression assistance
   -n, --newlines           match across line endings
   -u, --up                 search parent directories if nothing is found
-  -q, --silent             suppress non-result output
+  -q, --silent             say nothing when nothing is found
   -j, --json               write the index out as state.json
       --help               show this
 
@@ -56,9 +56,10 @@ ACTING ON A RESULT
       --open               open the first match with its associated program
 
 EXIT CODES
-  0  something was found
-  1  nothing matched
-  2  the command could not be understood
+  0    something was found
+  1    nothing matched
+  2    the command could not be understood
+  130  stopped with Ctrl+C; press it twice to stop at once
 
 SHELL INTEGRATION
   c changes the directory of the shell you are in, which only the shell can do.

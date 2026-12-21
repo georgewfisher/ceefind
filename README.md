@@ -203,7 +203,7 @@ This includes:
 |`-r`, `--regex`|Use pure regular expressions, no conversion|
 |`-n`, `--newlines`|Read entire files, including newlines|
 |`-u`, `--up`|Search parent directories if nothing is found|
-|`-q`, `--silent`|Suppress non-result output|
+|`-q`, `--silent`|Say nothing when nothing is found; check the exit code instead|
 |`-j`, `--json`|Dump the current index out as `state.json`|
 |`--help`|Show usage|
 
@@ -224,6 +224,7 @@ is also accepted, since earlier versions only supported that form.
 |0|Something was found|
 |1|Nothing matched|
 |2|The command could not be understood|
+|130|Stopped with Ctrl+C. It finishes tidying up for at most 2 seconds; press it again to stop at once|
 
 These follow the convention used by `grep` and `find`, so CeeFind can be used in a
 script:

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using CeeFind.Utils;
 using System.Diagnostics;
 using System.Text;
@@ -44,6 +45,16 @@ namespace CeeFind
         private const int ExitFound = 0;
         private const int ExitNothingFound = 1;
         private const int ExitUsageError = 2;
+
+        /// <summary>128 plus SIGINT, as shells report a program stopped with Ctrl+C.</summary>
+        private const int ExitCancelled = 130;
+
+        /// <summary>
+        /// How long a cancelled search may take to wind down before it is ended anyway. The
+        /// walk checks between files and lines, but cannot check inside a slow regular
+        /// expression or a read that is not returning.
+        /// </summary>
+        private static readonly TimeSpan CancelGracePeriod = TimeSpan.FromSeconds(2);
 
         /// <summary>
         /// Width of the filename column in in-file results.
@@ -125,16 +136,29 @@ namespace CeeFind
                 // Prevent the process from terminating immediately. The walk itself notices
                 // this flag and winds down; finishing and flushing happens back on the main
                 // thread, never here.
-                e.Cancel = true;
+                //
+                // A second press is left to terminate the process. Nothing is at risk: the
+                // index is only ever written in a transaction.
+                e.Cancel = !cancelRequested;
 
-                if (!cancelRequested)
+                if (cancelRequested)
                 {
+                    ClearTaskbarBriefly();
+                }
+                else
+                {
+                    cancelRequested = true;
+                    Task.Delay(CancelGracePeriod).ContinueWith(_ =>
+                    {
+                        ClearTaskbarBriefly();
+                        Environment.Exit(ExitCancelled);
+                    });
+
+                    // Last, because writing blocks while text in the console is selected.
                     if (settings.IsVerbose)
                     {
-                        Console.WriteLine("Gracefully terminating, please wait...");
+                        Console.WriteLine("Stopping. Press Ctrl+C again to stop at once.");
                     }
-
-                    cancelRequested = true;
                 }
             };
 
@@ -198,7 +222,7 @@ namespace CeeFind
                     // 5-second guard inside Finish still decides whether a near-instant cancel
                     // is worth a flush at all.
                     Finish(stuff, rootDirectory, true, false, false, stateFile, metrics);
-                    return ExitFound;
+                    return ExitCancelled;
                 }
 
                 if (settings.IsVerbose)
@@ -228,9 +252,9 @@ namespace CeeFind
 
                 if (!found)
                 {
-                    // Say so, unless the output is being consumed by a shell wrapper that
-                    // expects a path and nothing else.
-                    if (settings.Action != ResultAction.ChangeDirectory)
+                    // Say so, unless asked not to, or the output is being consumed by a
+                    // shell wrapper that expects a path and nothing else.
+                    if (settings.Action != ResultAction.ChangeDirectory && !settings.IsSilent)
                     {
                         Console.Error.WriteLine($"ceefind: no match for {string.Join(' ', args)}");
                     }
@@ -252,6 +276,12 @@ namespace CeeFind
                 TaskbarProgress.Clear();
             }
         }
+
+        /// <summary>
+        /// Clears the taskbar on the way out of a forced exit, without letting it hold that
+        /// exit up: writing to a console blocks while text in it is selected.
+        /// </summary>
+        private static void ClearTaskbarBriefly() => Task.Run(TaskbarProgress.Clear).Wait(250);
 
         /// <summary>
         /// A duration at a precision worth reading. Sub-second timings were printed to
@@ -589,7 +619,7 @@ namespace CeeFind
 
                 int resultsInDirectory = 0;
                 int resultsInFiles = 0;
-                for (int i = 0; i < (int)fileInfoArray.Length; i++)
+                for (int i = 0; i < (int)fileInfoArray.Length && !cancelRequested; i++)
                 {
                     metrics.FileCount++;
                     if (metrics.Settings.IsVerbose && sw.ElapsedTicks > backOffLoggingDuration)
@@ -964,6 +994,11 @@ namespace CeeFind
                     {
                         while (true)
                         {
+                            if (cancelRequested)
+                            {
+                                return false;
+                            }
+
                             if (!metrics.Settings.IgnoreNewLines)
                             {
                                 str = sr.ReadLine();

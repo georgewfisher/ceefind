@@ -51,6 +51,7 @@ namespace CeeFind
                 ("-n match across lines", settings.IgnoreNewLines),
                 ("-b binary and large files", settings.IncludeBinary),
                 ("-u try parent folders", settings.Up),
+                ("-q quiet if nothing found", settings.IsSilent),
                 ("-j write state.json", settings.WriteStateAsJson),
             };
 

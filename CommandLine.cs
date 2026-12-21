@@ -185,9 +185,6 @@ namespace CeeFind
                 case "history":
                 case "h": settings.ShowHistory = true; return true;
 
-                case "previous":
-                case "p": settings.ShowPreviousResults = true; return true;
-
                 case "dirs":
                 case "dir":
                 case "d": settings.OutputDirectoriesOnly = true; return true;
