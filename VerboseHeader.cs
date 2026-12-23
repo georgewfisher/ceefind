@@ -36,6 +36,7 @@ namespace CeeFind
         /// <summary>
         /// Only flags that change a search. --cd and --open also turn on -f and -d, so they
         /// appear when used, but listing them as "off" would suggest typing them.
+        /// --export-index is a one-off, so it is treated the same way.
         /// </summary>
         private static List<(string Name, bool On)> Flags(SearchSettings settings)
         {
@@ -48,12 +49,16 @@ namespace CeeFind
                 ("-d folders only", settings.OutputDirectoriesOnly),
                 ("-s case sensitive", settings.CaseSensitive),
                 ("-r exact regex", settings.NoRegexAssist),
-                ("-n match across lines", settings.IgnoreNewLines),
+                ("-m match across lines", settings.Multiline),
                 ("-b binary and large files", settings.IncludeBinary),
                 ("-u try parent folders", settings.Up),
-                ("-q quiet if nothing found", settings.IsSilent),
-                ("-j write state.json", settings.WriteStateAsJson),
+                ("-q exit code only", settings.Quiet),
             };
+
+            if (settings.WriteStateAsJson)
+            {
+                flags.Add(("--export-index", true));
+            }
 
             if (settings.Action == ResultAction.ChangeDirectory)
             {

@@ -87,9 +87,25 @@ namespace CeeFind
             // that name without a shell profile; --cd and --open can still override it.
             ApplyAction(settings, ResultActions.FromInvocationName());
 
-            // Read ahead of everything else: filters are converted as they are met, so -r
-            // typed after one was accepted and then ignored.
-            settings.NoRegexAssist = args.Any(a => TryReadOption(a, out string name) && name is "r" or "regex");
+            // Options are read before any filter, because -r changes how filters are
+            // converted and may be typed after them.
+            foreach (string arg in args.Where(a => a.StartsWith('-') && a != "--"))
+            {
+                if (!TryReadOption(arg, out string option)
+                    || !(Apply(settings, option) || ApplyCombined(settings, arg)))
+                {
+                    Console.Error.WriteLine($"ceefind: unknown option '{arg}'");
+                    Console.Error.WriteLine("Run 'f --help' to see the available options.");
+                    return new ParsedCommand { ExitCode = exitUsageError };
+                }
+            }
+
+            if (settings.Quiet)
+            {
+                // Only the exit code matters, and one match decides it.
+                settings.First = true;
+                settings.IsVerbose = false;
+            }
 
             List<SearchFilter> filters = new List<SearchFilter>();
             List<SearchFilter> negativeFilters = new List<SearchFilter>();
@@ -108,15 +124,8 @@ namespace CeeFind
                     continue;
                 }
 
-                if (arg.StartsWith("-"))
+                if (arg.StartsWith('-'))
                 {
-                    if (!TryReadOption(arg, out string option) || !Apply(settings, option))
-                    {
-                        Console.Error.WriteLine($"ceefind: unknown option '{arg}'");
-                        Console.Error.WriteLine("Run 'f --help' to see the available options.");
-                        return new ParsedCommand { ExitCode = exitUsageError };
-                    }
-
                     continue;
                 }
 
@@ -190,8 +199,8 @@ namespace CeeFind
         {
             switch (option)
             {
-                case "silent":
-                case "q": settings.IsSilent = true; return true;
+                case "quiet":
+                case "q": settings.Quiet = true; return true;
 
                 case "binary":
                 case "b": settings.IncludeBinary = true; return true;
@@ -200,7 +209,7 @@ namespace CeeFind
                 case "v": settings.IsVerbose = true; return true;
 
                 case "history":
-                case "h": settings.ShowHistory = true; return true;
+                case "p": settings.ShowHistory = true; return true;
 
                 case "dirs":
                 case "dir":
@@ -225,18 +234,27 @@ namespace CeeFind
                 case "sensitive":
                 case "s": settings.CaseSensitive = true; return true;
 
-                case "json":
-                case "j": settings.WriteStateAsJson = true; return true;
+                case "export-index": settings.WriteStateAsJson = true; return true;
 
                 case "regex":
                 case "r": settings.NoRegexAssist = true; return true;
 
-                case "ignorenewlines":
-                case "newlines":
-                case "n": settings.IgnoreNewLines = true; return true;
+                case "multiline":
+                case "m": settings.Multiline = true; return true;
 
                 default: return false;
             }
+        }
+
+        /// <summary>
+        /// Applies letters run together after one dash, so -tl is -t -l. Tried only once
+        /// the whole word has not matched: -files has always been accepted with one dash.
+        /// </summary>
+        private static bool ApplyCombined(SearchSettings settings, string arg)
+        {
+            return !arg.StartsWith("--")
+                && arg.Length > 2
+                && arg.Substring(1).ToLowerInvariant().All(letter => Apply(settings, letter.ToString()));
         }
 
         /// <summary>
@@ -278,8 +296,6 @@ namespace CeeFind
             switch (arg.ToLowerInvariant())
             {
                 case "-h":
-                    // Deliberately absent: -h has always meant history here.
-                    return false;
                 case "-help":
                 case "--help":
                 case "-?":

@@ -912,7 +912,7 @@ ON CONFLICT(filename) DO UPDATE SET
             Execute(transaction, "DELETE FROM regex_thing WHERE filename NOT IN (SELECT filename FROM thing);");
             Execute(transaction, "DELETE FROM thing_content WHERE filename NOT IN (SELECT filename FROM thing);");
 
-            // History is the one place age is the correct key: -h is a recency feature.
+            // History is the one place age is the correct key: --history is a recency feature.
             Execute(
                 transaction,
                 "DELETE FROM search_history WHERE root NOT IN (" +

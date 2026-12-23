@@ -9,8 +9,9 @@ namespace CeeFind
         public bool IsVerbose { get; set; }
         public bool IncludeBinary { get; set; }
         public bool SearchInFiles { get; set; }
+        /// <summary>Print nothing and stop at the first match: only the exit code is wanted.</summary>
         [JsonIgnore]
-        public bool IsSilent { get; set; }
+        public bool Quiet { get; set; }
         [JsonIgnore]
         public bool ShowHistory { get; set; }
         public bool ScanAllFiles { get; set; }
@@ -32,8 +33,9 @@ namespace CeeFind
         [JsonIgnore]
         public bool NoRegexAssist { get; set; }
         public bool CaseSensitive { get; set; }
+        /// <summary>Read each file as one string, so a pattern can span lines.</summary>
         [JsonIgnore]
-        public bool IgnoreNewLines { get; set; }
+        public bool Multiline { get; set; }
 
         /// <summary>Go through each folder's files most recently modified first.</summary>
         [JsonIgnore]
