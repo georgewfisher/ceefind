@@ -5,19 +5,22 @@ using System.Linq;
 namespace CeeFind
 {
     /// <summary>
+    /// A filter as the user typed it, and the regular expression it is searched as.
+    /// </summary>
+    internal sealed record SearchFilter(string Typed, string Pattern);
+
+    /// <summary>
     /// The result of reading a command line: either something to do, or a reason not to.
     /// </summary>
     internal sealed class ParsedCommand
     {
         internal SearchSettings Settings { get; init; }
 
-        internal List<string> FilenameFilters { get; init; } = new List<string>();
+        internal List<SearchFilter> FilenameFilters { get; init; } = new List<SearchFilter>();
 
-        internal List<string> NegativeFilenameFilters { get; init; } = new List<string>();
+        internal List<SearchFilter> NegativeFilenameFilters { get; init; } = new List<SearchFilter>();
 
-        internal List<string> InFileFilters { get; init; } = new List<string>();
-
-        internal List<string> Warnings { get; init; } = new List<string>();
+        internal List<SearchFilter> InFileFilters { get; init; } = new List<SearchFilter>();
 
         /// <summary>
         /// Set when a path was given as part of a filter, as in C:\code\*.txt.
@@ -84,10 +87,13 @@ namespace CeeFind
             // that name without a shell profile; --cd and --open can still override it.
             ApplyAction(settings, ResultActions.FromInvocationName());
 
-            List<string> filters = new List<string>();
-            List<string> negativeFilters = new List<string>();
-            List<string> inFileFilters = new List<string>();
-            List<string> warnings = new List<string>();
+            // Read ahead of everything else: filters are converted as they are met, so -r
+            // typed after one was accepted and then ignored.
+            settings.NoRegexAssist = args.Any(a => TryReadOption(a, out string name) && name is "r" or "regex");
+
+            List<SearchFilter> filters = new List<SearchFilter>();
+            List<SearchFilter> negativeFilters = new List<SearchFilter>();
+            List<SearchFilter> inFileFilters = new List<SearchFilter>();
             string rootOverride = null;
 
             bool containsDivider = args.Any(a => a == "--");
@@ -131,11 +137,11 @@ namespace CeeFind
 
                     if (isNegated)
                     {
-                        negativeFilters.Add(CleanFilenameFilter(filter, warnings, settings));
+                        negativeFilters.Add(new SearchFilter(filter, CleanFilenameFilter(filter, settings)));
                     }
                     else if (arg != "*")
                     {
-                        filters.Add(CleanFilenameFilter(filter, warnings, settings));
+                        filters.Add(new SearchFilter(filter, CleanFilenameFilter(filter, settings)));
                     }
 
                     if (!containsDivider)
@@ -146,7 +152,7 @@ namespace CeeFind
                     continue;
                 }
 
-                inFileFilters.Add(CleanInFileFilter(arg, warnings));
+                inFileFilters.Add(new SearchFilter(arg, CleanInFileFilter(arg, settings)));
             }
 
             settings.SearchInFiles = inFileFilters.Count > 0;
@@ -157,7 +163,6 @@ namespace CeeFind
                 FilenameFilters = filters,
                 NegativeFilenameFilters = negativeFilters,
                 InFileFilters = inFileFilters,
-                Warnings = warnings,
                 RootOverride = rootOverride,
             };
         }
@@ -197,9 +202,6 @@ namespace CeeFind
                 case "history":
                 case "h": settings.ShowHistory = true; return true;
 
-                case "previous":
-                case "p": settings.ShowPreviousResults = true; return true;
-
                 case "dirs":
                 case "dir":
                 case "d": settings.OutputDirectoriesOnly = true; return true;
@@ -216,6 +218,9 @@ namespace CeeFind
 
                 case "cd": ApplyAction(settings, ResultAction.ChangeDirectory); return true;
                 case "open": ApplyAction(settings, ResultAction.Open); return true;
+
+                case "newest":
+                case "t": settings.NewestFirst = true; return true;
 
                 case "sensitive":
                 case "s": settings.CaseSensitive = true; return true;
@@ -305,7 +310,7 @@ namespace CeeFind
             return rootDirectoryString.Length > 0;
         }
 
-        private static string CleanFilenameFilter(string arg, List<string> warnings, SearchSettings settings)
+        private static string CleanFilenameFilter(string arg, SearchSettings settings)
         {
             string filter = arg;
 
@@ -327,20 +332,18 @@ namespace CeeFind
             if (System.Text.RegularExpressions.Regex.IsMatch(filter, "(?<!\\.)\\*"))
             {
                 filter = System.Text.RegularExpressions.Regex.Replace(filter, "(?<!\\.)\\*", ".*");
-                warnings.Add($@"Updating ""*"" in filename search string ""{arg}"" with regular expression ""{filter}"" to make searches easier to write.");
             }
 
             return Utils.FilterAnalysis.EscapeLiteralDots(filter);
         }
 
-        private static string CleanInFileFilter(string arg, List<string> warnings)
+        private static string CleanInFileFilter(string arg, SearchSettings settings)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(arg, "(?<!\\.)\\*\\."))
+            if (settings.NoRegexAssist || !System.Text.RegularExpressions.Regex.IsMatch(arg, "(?<!\\.)\\*\\."))
             {
                 return arg;
             }
 
-            warnings.Add($@"Using ""*."" in file search string ""{arg}"" with regular expression ""\..*"" to make searches easier to write.");
             return System.Text.RegularExpressions.Regex.Replace(arg, "(?<!\\.)\\*\\.", "\\..*");
         }
     }

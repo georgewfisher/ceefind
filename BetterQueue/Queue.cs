@@ -303,39 +303,6 @@ namespace CeeFind.BetterQueue
             return fileName.AsSpan().EndsWith(EnumerationGlob.AsSpan(1), StringComparison.OrdinalIgnoreCase);
         }
 
-        public override string ToString()
-        {
-            string filesPositive = String.Join(" && ", FileNameFilterRegex.Select(r => r.ToString()));
-            string filesNegative = String.Join(" || ", NegativeFileNameFilterRegex.Select(r => r.ToString()));
-
-            StringBuilder sb = new StringBuilder();
-            sb.Append("files: ");
-            if (FileNameFilterRegex.Any() && NegativeFileNameFilterRegex.Any())
-            {
-                sb.Append($"({filesPositive}) && !({filesNegative})");
-            }
-            else if (FileNameFilterRegex.Any())
-            {
-                sb.Append($"{filesPositive}");
-            }
-            else if (NegativeFileNameFilterRegex.Any())
-            {
-                sb.Append($"!({filesNegative})");
-            }
-            else
-            {
-                sb.Append("*");
-            }
-
-            if (InsideFileFilterRegex.Any())
-            {
-                string inFiles = String.Join(" && ", InsideFileFilterRegex.Select(r => r.ToString()));
-                sb.Append(", contents: ");
-                sb.Append(inFiles);
-            }
-            return sb.ToString();
-        }
-
         public void Initialize()
         {
             // Use indexes to allow for fast find

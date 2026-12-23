@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Logging;
+using System.Threading.Tasks;
 using CeeFind.Utils;
 using System.Diagnostics;
 using System.Text;
@@ -21,7 +21,6 @@ namespace CeeFind
         private static char directorySeparator;
         private static CeeFindQueue queue;
         private static HashSet<string> binaryFiles;
-        private static ILogger<Program> log;
         private const long LARGE_FILE_SIZE = 1024 * 1024;
         private const string INDEX_FILE_NAME = "index.db";
 
@@ -46,6 +45,16 @@ namespace CeeFind
         private const int ExitFound = 0;
         private const int ExitNothingFound = 1;
         private const int ExitUsageError = 2;
+
+        /// <summary>128 plus SIGINT, as shells report a program stopped with Ctrl+C.</summary>
+        private const int ExitCancelled = 130;
+
+        /// <summary>
+        /// How long a cancelled search may take to wind down before it is ended anyway. The
+        /// walk checks between files and lines, but cannot check inside a slow regular
+        /// expression or a read that is not returning.
+        /// </summary>
+        private static readonly TimeSpan CancelGracePeriod = TimeSpan.FromSeconds(2);
 
         /// <summary>
         /// Width of the filename column in in-file results.
@@ -100,19 +109,12 @@ namespace CeeFind
             }
 
             SearchSettings settings = command.Settings;
-            List<string> filenameFilterRegex = command.FilenameFilters;
-            List<string> negativeFilenameFilterRegex = command.NegativeFilenameFilters;
-            List<string> inFileSearchStrings = command.InFileFilters;
-            List<string> warnings = command.Warnings;
+            List<string> filenameFilterRegex = command.FilenameFilters.Select(f => f.Pattern).ToList();
+            List<string> negativeFilenameFilterRegex = command.NegativeFilenameFilters.Select(f => f.Pattern).ToList();
+            List<string> inFileSearchStrings = command.InFileFilters.Select(f => f.Pattern).ToList();
 
             string stateFile = Path.Combine(GetStateDirectory(), INDEX_FILE_NAME);
             Stuff stuff = new Stuff(stateFile);
-
-            ILoggerFactory loggerFactory = LoggerFactory.Create(
-                builder => builder
-                            .AddConsole()
-                            .SetMinimumLevel(LogLevel.Information));
-            log = loggerFactory.CreateLogger<Program>();
 
             binaryFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string extension in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "binary_files.txt")))
@@ -121,10 +123,6 @@ namespace CeeFind
             }
 
             string rootDirectoryString = command.RootOverride ?? Directory.GetCurrentDirectory();
-            if (command.RootOverride != null && settings.IsVerbose)
-            {
-                log.LogInformation($"Search path updated to {command.RootOverride}");
-            }
             DirectoryInfo rootDirectory = new DirectoryInfo(rootDirectoryString);
             if (filenameFilterRegex.All(f => f == "^.*$") && !negativeFilenameFilterRegex.Any())
             {
@@ -138,16 +136,29 @@ namespace CeeFind
                 // Prevent the process from terminating immediately. The walk itself notices
                 // this flag and winds down; finishing and flushing happens back on the main
                 // thread, never here.
-                e.Cancel = true;
+                //
+                // A second press is left to terminate the process. Nothing is at risk: the
+                // index is only ever written in a transaction.
+                e.Cancel = !cancelRequested;
 
-                if (!cancelRequested)
+                if (cancelRequested)
                 {
+                    ClearTaskbarBriefly();
+                }
+                else
+                {
+                    cancelRequested = true;
+                    Task.Delay(CancelGracePeriod).ContinueWith(_ =>
+                    {
+                        ClearTaskbarBriefly();
+                        Environment.Exit(ExitCancelled);
+                    });
+
+                    // Last, because writing blocks while text in the console is selected.
                     if (settings.IsVerbose)
                     {
-                        Console.WriteLine("Gracefully terminating, please wait...");
+                        Console.WriteLine("Stopping. Press Ctrl+C again to stop at once.");
                     }
-
-                    cancelRequested = true;
                 }
             };
 
@@ -162,13 +173,7 @@ namespace CeeFind
 
             if (settings.IsVerbose)
             {
-                log.LogInformation($"Searching for {queue}...");
-                log.LogInformation("Settings: " + Environment.NewLine + settings.ToString());
-
-                foreach (string warning in warnings)
-                {
-                    log.LogWarning(warning);
-                }
+                VerboseHeader.Show(rootDirectory, command);
             }
 
             // Indeterminate until something is found, then a bar that fills in with the
@@ -203,7 +208,7 @@ namespace CeeFind
                         }
                         if (metrics.Settings.IsVerbose)
                         {
-                            log.LogInformation($"Moving up to parent folder {rootDirectory}");
+                            Console.WriteLine($"Nothing found; trying the parent folder {rootDirectory.FullName}");
                         }
                         queue = new CeeFindQueue(directorySeparator, stuff, rootDirectory, filenameFilterRegex, negativeFilenameFilterRegex, inFileSearchStrings, settings);
                         queue.Initialize();
@@ -217,7 +222,7 @@ namespace CeeFind
                     // 5-second guard inside Finish still decides whether a near-instant cancel
                     // is worth a flush at all.
                     Finish(stuff, rootDirectory, true, false, false, stateFile, metrics);
-                    return ExitFound;
+                    return ExitCancelled;
                 }
 
                 if (settings.IsVerbose)
@@ -247,9 +252,9 @@ namespace CeeFind
 
                 if (!found)
                 {
-                    // Say so, unless the output is being consumed by a shell wrapper that
-                    // expects a path and nothing else.
-                    if (settings.Action != ResultAction.ChangeDirectory)
+                    // Say so, unless asked not to, or the output is being consumed by a
+                    // shell wrapper that expects a path and nothing else.
+                    if (settings.Action != ResultAction.ChangeDirectory && !settings.IsSilent)
                     {
                         Console.Error.WriteLine($"ceefind: no match for {string.Join(' ', args)}");
                     }
@@ -271,6 +276,12 @@ namespace CeeFind
                 TaskbarProgress.Clear();
             }
         }
+
+        /// <summary>
+        /// Clears the taskbar on the way out of a forced exit, without letting it hold that
+        /// exit up: writing to a console blocks while text in it is selected.
+        /// </summary>
+        private static void ClearTaskbarBriefly() => Task.Run(TaskbarProgress.Clear).Wait(250);
 
         /// <summary>
         /// A duration at a precision worth reading. Sub-second timings were printed to
@@ -437,13 +448,19 @@ namespace CeeFind
             {
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine(description);
-                List<string> topExtensions = extensions.Select(ext => $"{ext.Key} -> {Math.Round((double)ext.Value / 1024 / 1024, 1)}mb").ToList();
-                foreach (string topExt in topExtensions)
+                foreach (KeyValuePair<string, long> ext in extensions)
                 {
-                    Console.WriteLine("\t" + topExt);
+                    string name = ext.Key.Length == 0 ? "(none)" : ext.Key;
+                    Console.WriteLine($"  {name,-10} {FormatSize(ext.Value),10}");
                 }
                 Console.ResetColor();
             }
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            const double Megabyte = 1024 * 1024;
+            return bytes >= Megabyte ? $"{bytes / Megabyte:N1} MB" : $"{Math.Ceiling(bytes / 1024.0):N0} KB";
         }
 
         private static void Replace(Stuff stuff, DirectoryInfo rootDirectory, List<SearchResult> results, List<string> inFileSearchString, SearchSettings context, Metrics metrics)
@@ -594,9 +611,15 @@ namespace CeeFind
                 }
 
                 FileInfo[] fileInfoArray = files;
+                if (metrics.Settings.NewestFirst)
+                {
+                    // The dates came with the listing, so this reads nothing more.
+                    Array.Sort(fileInfoArray, NewestFirst);
+                }
+
                 int resultsInDirectory = 0;
                 int resultsInFiles = 0;
-                for (int i = 0; i < (int)fileInfoArray.Length; i++)
+                for (int i = 0; i < (int)fileInfoArray.Length && !cancelRequested; i++)
                 {
                     metrics.FileCount++;
                     if (metrics.Settings.IsVerbose && sw.ElapsedTicks > backOffLoggingDuration)
@@ -715,6 +738,13 @@ namespace CeeFind
             }
             EndSearchStatistics(metrics, sw, lastItemFound);
             return results;
+        }
+
+        /// <summary>Most recently modified first; by name where dates are equal.</summary>
+        private static int NewestFirst(FileInfo a, FileInfo b)
+        {
+            int byDate = b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc);
+            return byDate != 0 ? byDate : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -941,7 +971,7 @@ namespace CeeFind
             string line;
             SimpleMatchCollection smc;
             string lastPart;
-            int lineCount = 1;
+            int lineNumber = 0;
             List<SearchResult> matchList = new List<SearchResult>();
             try
             {
@@ -964,6 +994,11 @@ namespace CeeFind
                     {
                         while (true)
                         {
+                            if (cancelRequested)
+                            {
+                                return false;
+                            }
+
                             if (!metrics.Settings.IgnoreNewLines)
                             {
                                 str = sr.ReadLine();
@@ -985,6 +1020,7 @@ namespace CeeFind
                             {
                                 break;
                             }
+                            lineNumber++;
                             if (search.Count != 0)
                             {
                                 for (int i = 0; i < search.Count; i++)
@@ -996,7 +1032,7 @@ namespace CeeFind
                                         smc.Matches.Add(new SimpleMatch(r.Index, r.Length, search[i].ToString()));
                                         allFound[i] = true;
                                     }
-                                    matchList.Add(new SearchResult(smc, line, file));
+                                    matchList.Add(new SearchResult(smc, line, file) { LineNumber = lineNumber });
                                 }
                             }
                             else
@@ -1007,7 +1043,7 @@ namespace CeeFind
                                     smc = new SimpleMatchCollection();
                                     SimpleMatch sm = new SimpleMatch(index, searchStr.Length, searchStr);
                                     smc.Matches.Add(sm);
-                                    matchList.Add(new SearchResult(smc, line, file));
+                                    matchList.Add(new SearchResult(smc, line, file) { LineNumber = lineNumber });
                                     allFound[0] = true;
                                 }
                             }
@@ -1095,7 +1131,7 @@ namespace CeeFind
 
                                 string prefix = metrics.Settings.IgnoreNewLines
                                     ? string.Format("{0} ({1}-{2}):", file.Name, result.Index, result.Index + capturedItem.Length)
-                                    : string.Format("{0} ({1},{2}):", file.Name, lineCount, result.Index);
+                                    : string.Format("{0} ({1},{2}):", file.Name, matchInfo.LineNumber, result.Index);
 
                                 // Pad to a common width so the eye can run down the
                                 // content column. A name that overruns it keeps at least
@@ -1123,7 +1159,6 @@ namespace CeeFind
                                 capturedItems,
                                 currentPath.Vertex);
                         }
-                        lineCount++;
                     }
 
                 }
