@@ -47,6 +47,11 @@ namespace CeeFind
     {
         internal static ParsedCommand Parse(string[] args, int exitFound, int exitUsageError)
         {
+            if (args.Length == 0 && Welcome.OwnsConsole())
+            {
+                return new ParsedCommand { ExitCode = Welcome.Run() };
+            }
+
             if (args.Length == 0 || args.Any(IsHelpRequest))
             {
                 Help.Show();
@@ -59,6 +64,18 @@ namespace CeeFind
                 {
                     ShellInit.ShowInstructions();
                     return new ParsedCommand { ExitCode = exitFound };
+                }
+
+                if (args.Length == 3 && string.Equals(args[2], "--install", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.Equals(args[1], "powershell", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(args[1], "pwsh", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new ParsedCommand { ExitCode = ShellInit.InstallPowerShell() };
+                    }
+
+                    Console.Error.WriteLine($"ceefind: --install is only available for PowerShell; run 'ceefind init' for {args[1]}");
+                    return new ParsedCommand { ExitCode = exitUsageError };
                 }
 
                 return new ParsedCommand { ExitCode = ShellInit.Emit(args[1]) };

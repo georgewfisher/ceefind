@@ -22,8 +22,9 @@ Smart:
 
 ## Installation
 
-Install from the Microsoft Store, which registers `f`, `c` and `cx` for you — no
-setup needed.
+Install from the Microsoft Store, which registers `f` and `cx` for you with no
+setup. `c` needs one step (see Shell integration below); opening CeeFind from the
+Start menu offers to do it for PowerShell.
 
 To build from source instead, using the .NET SDK (https://dotnet.microsoft.com/en-us/download):
 
@@ -55,9 +56,22 @@ c() { cd "$(ceefind --cd "$@")"; }                 # bash or zsh
 `--open` needs no wrapper at all, since launching a file is something a program
 can do itself.
 
-Run `ceefind init` for the full setup, or add the line for your shell directly:
+Run `ceefind init` for the full setup, or set up your shell directly:
 
-**PowerShell** — add to `$PROFILE`:
+**PowerShell** — run once:
+
+```powershell
+ceefind init powershell --install
+```
+
+That adds a short block to your profile (`profile.ps1`, for Windows PowerShell
+and, if installed, PowerShell 7), creating it if needed, which runs
+`ceefind init powershell` each time PowerShell starts. If `ceefind` fails it shows
+a one-line warning rather than an error, and if CeeFind is uninstalled it does
+nothing. Windows PowerShell's default execution policy blocks profiles; if yours
+does, the command says so and how to allow them.
+
+To set it up by hand instead, add this to your profile:
 
 ```powershell
 ceefind init powershell | Out-String | Invoke-Expression
@@ -79,10 +93,8 @@ reg add "HKCU\Software\Microsoft\Command Processor" /v AutoRun ^
 
 Installed from the Store, `f` and `cx` are registered as aliases and work with no
 setup: the executable reads the name it was invoked under and acts accordingly.
-`c` is registered too, but it is still just the executable — invoked that way it
-can only print the directory, the same as `--cd`, since no program can change its
-caller's directory. Getting `c` to actually move you there still needs the shell
-function above, from `ceefind init` or added by hand.
+`c` is not an alias, since no program can change its caller's directory; it
+needs the shell function above.
 
 ## Stored data
 
